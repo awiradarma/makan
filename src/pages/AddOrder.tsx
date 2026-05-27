@@ -298,7 +298,6 @@ export default function AddOrder() {
             <input
               type="file"
               accept="image/*"
-              capture="environment"
               onChange={handlePhotoSelect}
               style={{ display: 'none' }}
             />

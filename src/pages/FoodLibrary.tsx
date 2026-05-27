@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
-import { collection, query, where, onSnapshot, doc, updateDoc, deleteField } from 'firebase/firestore'
+import { collection, query, where, onSnapshot, doc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useProfile } from '@/contexts/ProfileContext'
 import { useLocation } from '@/contexts/LocationContext'
@@ -167,6 +167,18 @@ export default function FoodLibrary() {
       toast.error('Failed to update restaurant', { id: loadingToast })
     } finally {
       setIsSavingRest(false)
+    }
+  }
+
+  const handleDeleteRestaurant = async (restaurant: Restaurant) => {
+    if (!window.confirm(`Are you sure you want to delete "${restaurant.name}"?`)) return
+    const loadingToast = toast.loading('Deleting restaurant...')
+    try {
+      await deleteDoc(doc(db, 'restaurants', restaurant.id))
+      toast.success('Restaurant deleted successfully', { id: loadingToast })
+    } catch (err) {
+      console.error('Error deleting restaurant:', err)
+      toast.error('Failed to delete restaurant', { id: loadingToast })
     }
   }
 
@@ -361,6 +373,15 @@ export default function FoodLibrary() {
                         onClick={() => startEditing(restaurant)}
                       >
                         Edit
+                      </button>
+                    )}
+                    {!mergeSource && !editingRestId && (!restaurant.order_count || restaurant.order_count === 0) && (
+                      <button 
+                        className="btn btn--ghost" 
+                        style={{ padding: '4px 8px', fontSize: '10px', textTransform: 'uppercase', color: 'var(--color-danger, #ff4d4f)' }}
+                        onClick={() => handleDeleteRestaurant(restaurant)}
+                      >
+                        Delete
                       </button>
                     )}
                     {mergeSource ? (

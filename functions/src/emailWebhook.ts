@@ -24,11 +24,17 @@ export const emailWebhook = onRequest(
     const db = admin.firestore();
 
     try {
-      // 1. Verify Signature (now optional)
+      // 1. Verify Signature
       const signature = req.headers["x-webhook-signature"];
       const secret = process.env.FORWARD_EMAIL_WEBHOOK_SECRET;
 
-      if (secret && signature) {
+      if (secret) {
+        if (!signature || typeof signature !== "string") {
+          console.error("Missing X-Webhook-Signature header");
+          res.status(401).send("Unauthorized: Missing signature");
+          return;
+        }
+
         if (!req.rawBody) {
           console.error("Missing rawBody for verification");
           res.status(400).send("Bad Request: Missing rawBody");
@@ -38,16 +44,17 @@ export const emailWebhook = onRequest(
         const hmac = crypto.createHmac("sha256", secret);
         const digest = hmac.update(req.rawBody).digest("hex");
 
-        if (signature !== digest) {
+        const sigBuf = Buffer.from(signature, "utf8");
+        const digestBuf = Buffer.from(digest, "utf8");
+        if (
+          sigBuf.length !== digestBuf.length ||
+          !crypto.timingSafeEqual(sigBuf, digestBuf)
+        ) {
           console.error("Invalid signature");
           res.status(401).send("Unauthorized: Invalid signature");
           return;
         }
         console.log("Signature verified successfully");
-      } else if (secret && !signature) {
-        console.warn(
-          "FORWARD_EMAIL_WEBHOOK_SECRET is set but X-Webhook-Signature header is missing. Skipping verification for now."
-        );
       } else {
         console.warn(
           "FORWARD_EMAIL_WEBHOOK_SECRET is not set. Skipping signature verification."

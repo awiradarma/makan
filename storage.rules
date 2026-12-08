@@ -2,12 +2,18 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Receipt images — authenticated users can upload, profile members can read
+    // Receipt images — only profile members can read or upload
     match /receipts/{profileId}/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
+      allow read: if isProfileMember(profileId);
+      allow write: if isProfileMember(profileId)
                    && request.resource.size < 10 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*');
+    }
+
+    function isProfileMember(profileId) {
+      return request.auth != null
+             && firestore.exists(/databases/(default)/documents/profiles/$(profileId))
+             && request.auth.uid in firestore.get(/databases/(default)/documents/profiles/$(profileId)).data.members;
     }
   }
 }

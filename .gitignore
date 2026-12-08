@@ -6,3 +6,4 @@ functions/lib
 functions/node_modules
 *.log
 .vercel
+coverage

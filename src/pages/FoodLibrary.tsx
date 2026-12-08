@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
-import { collection, query, where, onSnapshot, getDocs, writeBatch, doc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore'
+import { collection, query, where, onSnapshot, getDocs, writeBatch, doc, updateDoc, deleteField } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useProfile } from '@/contexts/ProfileContext'
 import { useLocation } from '@/contexts/LocationContext'
@@ -209,7 +209,24 @@ export default function FoodLibrary() {
     if (!window.confirm(`Are you sure you want to delete "${restaurant.name}"?`)) return
     const loadingToast = toast.loading('Deleting restaurant...')
     try {
-      await deleteDoc(doc(db, 'restaurants', restaurant.id))
+      const refs = [doc(db, 'restaurants', restaurant.id)]
+      if (activeProfile) {
+        const itemsSnap = await getDocs(
+          query(
+            collection(db, 'food_items'),
+            where('profile_id', '==', activeProfile.id),
+            where('restaurant_id', '==', restaurant.id)
+          )
+        )
+        itemsSnap.docs.forEach((d) => refs.push(d.ref))
+      }
+
+      const chunkSize = 400
+      for (let i = 0; i < refs.length; i += chunkSize) {
+        const batch = writeBatch(db)
+        refs.slice(i, i + chunkSize).forEach((r) => batch.delete(r))
+        await batch.commit()
+      }
       toast.success('Restaurant deleted successfully', { id: loadingToast })
     } catch (err) {
       console.error('Error deleting restaurant:', err)

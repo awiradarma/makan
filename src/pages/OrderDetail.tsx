@@ -4,6 +4,7 @@ import { doc, getDoc, updateDoc, setDoc, serverTimestamp, Timestamp, increment }
 import { toast } from 'react-hot-toast'
 import { db } from '@/lib/firebase'
 import { updateFoodItems } from '@/lib/foodItems'
+import { buildRestaurantId } from '@/lib/restaurants'
 import { useProfile } from '@/contexts/ProfileContext'
 import { TagInput } from '@/components/TagInput'
 import { geocodeAddress } from '@/lib/geocoding'
@@ -49,7 +50,7 @@ export default function OrderDetail() {
           setOrderedAt(formatLocalDateInput(date))
 
           // Fetch restaurant tags
-          const restId = `${data.profile_id}_${data.restaurant_name.trim().toLowerCase()}`
+          const restId = buildRestaurantId(data.profile_id, data.restaurant_name)
           const restSnap = await getDoc(doc(db, 'restaurants', restId))
           if (restSnap.exists()) {
             const restData = restSnap.data()
@@ -110,7 +111,7 @@ export default function OrderDetail() {
       // Upsert restaurant info
       const originalRestaurantName = order.restaurant_name;
       const isRestaurantChanged = originalRestaurantName !== restaurantName.trim();
-      const restId = `${order.profile_id}_${restaurantName.trim().toLowerCase()}`
+      const restId = buildRestaurantId(order.profile_id, restaurantName)
       const restRef = doc(db, 'restaurants', restId)
       const restSnap = await getDoc(restRef)
       
@@ -158,7 +159,7 @@ export default function OrderDetail() {
       }
 
       if (isRestaurantChanged) {
-        const oldRestId = `${order.profile_id}_${originalRestaurantName.trim().toLowerCase()}`
+        const oldRestId = buildRestaurantId(order.profile_id, originalRestaurantName)
         const oldRestRef = doc(db, 'restaurants', oldRestId)
         const oldRestSnap = await getDoc(oldRestRef)
         if (oldRestSnap.exists()) {

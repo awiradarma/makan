@@ -1,7 +1,7 @@
 import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest'
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { doc, setDoc } from 'firebase/firestore'
-import { getBytes, ref, uploadBytes } from 'firebase/storage'
+import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage'
 import { createRulesEnv } from './rulesEnv'
 
 let env: RulesTestEnvironment
@@ -85,5 +85,12 @@ describe('storage.rules: receipts', () => {
     await seed('receipts/ghost/seed.jpg')
     await assertFails(uploadBytes(ref(storage('u1'), 'receipts/ghost/a.jpg'), bytes(), jpeg))
     await assertFails(getBytes(ref(storage('u1'), 'receipts/ghost/seed.jpg')))
+  })
+
+  it('allows profile members to delete their own receipts, but blocks strangers and anonymous users', async () => {
+    await seed('receipts/p1/del.jpg')
+    await assertFails(deleteObject(ref(storage(), 'receipts/p1/del.jpg')))
+    await assertFails(deleteObject(ref(storage('intruder'), 'receipts/p1/del.jpg')))
+    await assertSucceeds(deleteObject(ref(storage('u1'), 'receipts/p1/del.jpg')))
   })
 })

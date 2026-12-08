@@ -6,7 +6,11 @@ import * as fs from '../helpers/fakeFirestore'
 import { profileState, resetProfileState, makeProfile } from '../helpers/pageState'
 
 vi.mock('firebase/firestore', async () => await import('../helpers/fakeFirestore'))
-vi.mock('@/lib/firebase', () => ({ db: {} }))
+vi.mock('firebase/storage', () => ({
+  ref: (_s: unknown, p: string) => ({ path: p }),
+  deleteObject: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('@/lib/firebase', () => ({ db: {}, storage: {} }))
 vi.mock('@/contexts/ProfileContext', async () => {
   const { profileState } = await import('../helpers/pageState')
   return { useProfile: () => profileState }
@@ -253,7 +257,13 @@ describe('Dashboard: filtering & search', () => {
 })
 
 describe('Dashboard: actions', () => {
-  it('deletes an order after confirmation', async () => {
+  it('deletes an order and updates restaurant stats after confirmation', async () => {
+    fs.__seed('restaurants', 'p1_doomed diner', {
+      profile_id: 'p1',
+      name: 'Doomed Diner',
+      order_count: 1,
+      tags: [],
+    })
     seedOrder('del', { restaurant_name: 'Doomed Diner' })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderPage()
@@ -261,6 +271,7 @@ describe('Dashboard: actions', () => {
     await userEvent.click(screen.getByTitle('Delete order'))
     await waitFor(() => expect(fs.__get('orders', 'del')).toBeUndefined())
     await waitFor(() => expect(screen.queryByText('Doomed Diner')).toBeNull())
+    await waitFor(() => expect(fs.__get('restaurants', 'p1_doomed diner')!.order_count).toBe(0))
   })
 
   it('keeps the order when the confirmation is cancelled', async () => {

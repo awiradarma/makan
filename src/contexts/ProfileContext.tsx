@@ -19,6 +19,7 @@ import {
   doc,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
+import { deleteProfileChildData } from '@/lib/orders'
 import { useAuth } from './AuthContext'
 import type { Profile } from '@/types'
 
@@ -41,8 +42,10 @@ interface ProfileContextValue {
 const ProfileContext = createContext<ProfileContextValue | null>(null)
 
 function generateToken(label: string): string {
-  const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-  const rand = Math.random().toString(36).substring(2, 8)
+  const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'vault'
+  const bytes = new Uint8Array(6)
+  crypto.getRandomValues(bytes)
+  const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
   return `${slug}-${rand}`
 }
 
@@ -194,6 +197,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
   const deleteProfile = useCallback(async (id: string) => {
     try {
+      // Clean up child collections & receipt images while membership still grants access
+      await deleteProfileChildData(id)
       await deleteDoc(doc(db, 'profiles', id))
       if (activeProfileId === id) {
         localStorage.removeItem('activeProfileId')

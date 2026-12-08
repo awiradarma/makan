@@ -355,4 +355,16 @@ describe('emailWebhook: tags & date monotonicity', () => {
     const rest = h.admin.get('restaurants', 'prof1_warung bu ani')!
     expect((rest.last_ordered_at as FakeTimestamp).toDate().toISOString()).toBe('2025-09-01T00:00:00.000Z')
   })
+
+  it('sanitizes "/" in restaurant names when building the restaurant doc key', async () => {
+    h.parse.mockResolvedValue({ ...parsedReceipt, restaurant_name: 'Cafe A/B' })
+    const res = makeRes()
+    await handler(post(baseBody()), res)
+    expect(res.statusCode).toBe(200)
+    expect(h.admin.get('restaurants', 'prof1_cafe a_b')).toMatchObject({
+      profile_id: 'prof1',
+      name: 'Cafe A/B',
+      order_count: 1,
+    })
+  })
 })

@@ -65,10 +65,10 @@ describe('App shell: auth gating', () => {
     expect(screen.queryByText('DASHBOARD PAGE')).toBeNull()
   })
 
-  it('shows the login page for signed-out users, without the app chrome', () => {
+  it('shows the login page for signed-out users, without the app chrome', async () => {
     h.auth.user = null
     renderApp()
-    expect(screen.getByText('LOGIN PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('LOGIN PAGE')).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.queryByLabelText('Add order')).toBeNull()
   })
@@ -83,42 +83,45 @@ describe('App shell: routing', () => {
     ['/add', 'ADD ORDER PAGE'],
     ['/order/abc', 'ORDER DETAIL PAGE'],
     ['/settings', 'SETTINGS PAGE'],
-  ])('renders %s', (path, label) => {
+  ])('renders %s', async (path, label) => {
     renderApp(path)
-    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(await screen.findByText(label)).toBeInTheDocument()
   })
 
-  it('redirects unknown routes to the dashboard', () => {
+  it('redirects unknown routes to the dashboard', async () => {
     renderApp('/does/not/exist')
-    expect(screen.getByText('DASHBOARD PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('DASHBOARD PAGE')).toBeInTheDocument()
   })
 
   it('bottom navigation switches pages and marks the active tab', async () => {
     renderApp()
+    await screen.findByText('DASHBOARD PAGE')
     const nav = screen.getByRole('navigation')
     const link = (name: RegExp) => within_(nav, name)
     await userEvent.click(link(/Rotation/))
-    expect(screen.getByText('ROTATION PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('ROTATION PAGE')).toBeInTheDocument()
     expect(link(/Rotation/)).toHaveClass('bottom-nav__item--active')
     expect(link(/Home/)).not.toHaveClass('bottom-nav__item--active')
     await userEvent.click(link(/Library/))
-    expect(screen.getByText('LIBRARY PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('LIBRARY PAGE')).toBeInTheDocument()
     await userEvent.click(link(/Settings/))
-    expect(screen.getByText('SETTINGS PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('SETTINGS PAGE')).toBeInTheDocument()
     await userEvent.click(link(/Home/))
-    expect(screen.getByText('DASHBOARD PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('DASHBOARD PAGE')).toBeInTheDocument()
   })
 
   it('the floating button opens the add-order page', async () => {
     renderApp()
+    await screen.findByText('DASHBOARD PAGE')
     await userEvent.click(screen.getByLabelText('Add order'))
-    expect(screen.getByText('ADD ORDER PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('ADD ORDER PAGE')).toBeInTheDocument()
   })
 
   it('the logo returns home', async () => {
     renderApp('/settings')
+    await screen.findByText('SETTINGS PAGE')
     await userEvent.click(screen.getByText('🍜'))
-    expect(screen.getByText('DASHBOARD PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('DASHBOARD PAGE')).toBeInTheDocument()
   })
 })
 

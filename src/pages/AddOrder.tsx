@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   collection,
@@ -15,6 +15,7 @@ import { httpsCallable } from 'firebase/functions'
 import { db, storage, functions } from '@/lib/firebase'
 import { useProfile } from '@/contexts/ProfileContext'
 import { updateFoodItems } from '@/lib/foodItems'
+import { buildRestaurantId } from '@/lib/restaurants'
 import { TagInput } from '@/components/TagInput'
 import { geocodeAddress } from '@/lib/geocoding'
 import { formatLocalDateInput, parseLocalDateInput } from '@/lib/dates'
@@ -40,7 +41,7 @@ type Mode = 'choose' | 'photo' | 'manual' | 'review'
 
 export default function AddOrder() {
   const navigate = useNavigate()
-  const { activeProfile } = useProfile()
+  const { activeProfile, activeMember } = useProfile()
   const [mode, setMode] = useState<Mode>('choose')
   const [loading, setLoading] = useState(false)
 
@@ -62,6 +63,14 @@ export default function AddOrder() {
   )
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [orderType, setOrderType] = useState<'Photo' | 'Manual'>('Manual')
+
+  useEffect(() => {
+    return () => {
+      if (photoPreview) {
+        URL.revokeObjectURL(photoPreview)
+      }
+    }
+  }, [photoPreview])
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -145,7 +154,7 @@ export default function AddOrder() {
       const validItems = items.filter((item) => item.name.trim())
       const orderedDate = parseLocalDateInput(orderedAt)
 
-      // Save the order
+      // Save the order — both Manual and user-reviewed Photo orders are confirmed on save
       const orderData: Omit<Order, 'id'> = {
         profile_id: activeProfile.id,
         restaurant_name: restaurantName.trim(),
@@ -157,7 +166,7 @@ export default function AddOrder() {
         currency,
         ordered_at: orderedDate, 
         created_at: new Date(),
-        status: orderType === 'Manual' ? 'confirmed' : 'pending_review',
+        status: 'confirmed',
       }
 
       const docRef = await addDoc(collection(db, 'orders'), {
@@ -166,13 +175,13 @@ export default function AddOrder() {
         created_at: serverTimestamp(),
       })
 
-      // If manual, update statistics immediately
+      // Update food item statistics immediately
       if (orderData.status === 'confirmed') {
-        await updateFoodItems({ id: docRef.id, ...orderData } as Order)
+        await updateFoodItems({ id: docRef.id, ...orderData } as Order, activeMember)
       }
 
       // Upsert restaurant
-      const restQuery = `${activeProfile.id}_${restaurantName.trim().toLowerCase()}`
+      const restQuery = buildRestaurantId(activeProfile.id, restaurantName)
       const restRef = doc(db, 'restaurants', restQuery)
       const restSnap = await getDoc(restRef)
 

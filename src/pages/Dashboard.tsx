@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 import { db } from '@/lib/firebase'
 import { useProfile } from '@/contexts/ProfileContext'
 import { toggleRestaurantPreference } from '@/lib/preferences'
+import { deleteOrderWithCleanup } from '@/lib/orders'
 import type { Order, Restaurant } from '@/types'
 
 function formatCurrency(amount: number, currency: string) {
@@ -462,9 +463,7 @@ export default function Dashboard() {
                         e.preventDefault();
                         e.stopPropagation();
                         if (window.confirm('Are you sure you want to delete this order?')) {
-                          import('firebase/firestore').then(({ doc, deleteDoc }) => {
-                            deleteDoc(doc(db, 'orders', order.id));
-                          });
+                          void deleteOrderWithCleanup(order);
                         }
                       }}
                       title="Delete order"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { collection, query, where, getDocs } from 'firebase/firestore'
+import { collection, query, where, orderBy, getDocs } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useProfile } from '@/contexts/ProfileContext'
 import { useLocation } from '@/contexts/LocationContext'
@@ -18,6 +18,7 @@ export default function SundayTradition() {
   const navigate = useNavigate()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [restaurants, setRestaurants] = useState<Restaurant[]>([])
+  const [totalEligible, setTotalEligible] = useState(0)
   const [loading, setLoading] = useState(true)
   const [isSpinning, setIsSpinning] = useState(false)
   const [winner, setWinner] = useState<Restaurant | null>(null)
@@ -34,7 +35,8 @@ export default function SundayTradition() {
       
       const q = query(
         collection(db, 'restaurants'),
-        where('profile_id', '==', activeProfile.id)
+        where('profile_id', '==', activeProfile.id),
+        orderBy('last_ordered_at', 'asc')
       )
       const snap = await getDocs(q)
       const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as Restaurant))
@@ -54,7 +56,8 @@ export default function SundayTradition() {
         })
       }
 
-      setRestaurants(inRotation.slice(0, 12)) // Limit to 12 for good wheel visibility
+      setTotalEligible(inRotation.length)
+      setRestaurants(inRotation.slice(0, 12)) // Least-recently visited 12 for good wheel visibility
       setLoading(false)
     }
     fetchRotation()
@@ -199,6 +202,10 @@ export default function SundayTradition() {
 
         {restaurants.length < 2 && (
           <p className="empty-text">Add at least 2 restaurants to the rotation to spin!</p>
+        )}
+
+        {totalEligible > 12 && (
+          <p className="empty-text">Showing 12 least-recently visited of {totalEligible} eligible restaurants</p>
         )}
 
         <button className="btn btn--ghost" onClick={() => navigate('/rotation')}>

@@ -327,12 +327,14 @@ describe('FoodLibrary: restaurant management', () => {
       expect(within(card('Alpha')).queryByRole('button', { name: 'Delete' })).toBeNull()
     })
 
-    it('deletes after confirmation', async () => {
+    it('deletes the restaurant and its linked food items after confirmation', async () => {
       seedRest('Unused', { order_count: 0 })
+      seedItem('Unused', 'Orphan Dish')
       vi.spyOn(window, 'confirm').mockReturnValue(true)
       await render_('Unused')
       await userEvent.click(within(card('Unused')).getByRole('button', { name: 'Delete' }))
       await waitFor(() => expect(fs.__get('restaurants', 'p1_unused')).toBeUndefined())
+      expect(fs.__get('food_items', 'p1_p1_unused_orphan_dish')).toBeUndefined()
     })
 
     it('keeps the restaurant when not confirmed', async () => {

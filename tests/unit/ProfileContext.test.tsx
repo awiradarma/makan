@@ -4,7 +4,11 @@ import type { ReactNode } from 'react'
 import * as fs from '../helpers/fakeFirestore'
 
 vi.mock('firebase/firestore', async () => await import('../helpers/fakeFirestore'))
-vi.mock('@/lib/firebase', () => ({ db: {} }))
+vi.mock('firebase/storage', () => ({
+  ref: (_s: unknown, p: string) => ({ path: p }),
+  deleteObject: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('@/lib/firebase', () => ({ db: {}, storage: {} }))
 
 const h = vi.hoisted(() => ({ user: null as null | { uid: string } }))
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: h.user }) }))
@@ -241,9 +245,13 @@ describe('ProfileContext: mutations', () => {
     await expect(result.current.updateProfile('ghost', { label: 'x' })).rejects.toThrow()
   })
 
-  it('deleteProfile removes the doc and clears the selection if it was active', async () => {
+  it('deleteProfile cascades child data cleanup, removes the doc, and clears active selection', async () => {
     seedProfile('a')
     seedProfile('b')
+    fs.__seed('orders', 'oa', { profile_id: 'a' })
+    fs.__seed('restaurants', 'ra', { profile_id: 'a', name: 'A' })
+    fs.__seed('food_items', 'fa', { profile_id: 'a', name: 'X' })
+    fs.__seed('orders', 'ob', { profile_id: 'b' })
     localStorage.setItem('activeProfileId', 'a')
     const { result } = setup()
     await waitFor(() => expect(result.current.activeProfileId).toBe('a'))
@@ -253,6 +261,10 @@ describe('ProfileContext: mutations', () => {
     })
 
     expect(fs.__get('profiles', 'a')).toBeUndefined()
+    expect(fs.__get('orders', 'oa')).toBeUndefined()
+    expect(fs.__get('restaurants', 'ra')).toBeUndefined()
+    expect(fs.__get('food_items', 'fa')).toBeUndefined()
+    expect(fs.__get('orders', 'ob')).toBeDefined()
     // after deletion the provider re-selects the remaining profile
     await waitFor(() => expect(result.current.activeProfileId).toBe('b'))
   })

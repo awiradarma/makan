@@ -63,6 +63,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(window, 'alert').mockImplementation(() => {})
   URL.createObjectURL = vi.fn(() => 'blob:preview')
+  URL.revokeObjectURL = vi.fn()
 })
 
 const dateInput = () => document.querySelector('input[type="date"]') as HTMLInputElement
@@ -381,7 +382,7 @@ describe('AddOrder: receipt photo flow', () => {
     expect(screen.getByText(/AI-parsed/)).toBeInTheDocument()
   })
 
-  it('saves photo orders as pending_review with the image url, without touching food item stats', async () => {
+  it('saves reviewed photo orders as confirmed with the image url and updates food item stats', async () => {
     await choosePhoto()
     await userEvent.click(screen.getByRole('button', { name: 'Parse with AI' }))
     await screen.findByText('Review Order')
@@ -390,12 +391,26 @@ describe('AddOrder: receipt photo flow', () => {
 
     expect(ordersOf()[0]).toMatchObject({
       order_type: 'Photo',
-      status: 'pending_review',
+      status: 'confirmed',
       image_url: 'https://img.example/receipt.jpg',
       restaurant_name: 'Parsed Bistro',
     })
-    expect(fs.__all('food_items')).toHaveLength(0)
+    expect(fs.__all('food_items')).toHaveLength(2)
     expect(fs.__get('restaurants', 'p1_parsed bistro')).toBeDefined()
+  })
+
+  it('revokes object URL preview when going back or unmounting', async () => {
+    await choosePhoto()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
+  })
+
+  it('sanitizes "/" in restaurant names when creating the restaurant doc ID', async () => {
+    await openManual()
+    await fillBasics('Cafe A/B', 'Latte', '5')
+    await save()
+    await waitFor(() => expect(h.navigate).toHaveBeenCalled())
+    expect(fs.__get('restaurants', 'p1_cafe a_b')).toMatchObject({ name: 'Cafe A/B', order_count: 1 })
   })
 
   it('falls back to a blank review form when the upload itself fails', async () => {

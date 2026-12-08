@@ -1,6 +1,7 @@
 import { collection, getDocs, getDoc, query, where, writeBatch, doc, Timestamp, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { normalizeItemName } from './foodItems'
+import { buildRestaurantId } from './restaurants'
 import type { Order } from '@/types'
 
 export async function migrateExistingOrdersToFoodItems(profileId: string) {
@@ -25,7 +26,7 @@ export async function migrateExistingOrdersToFoodItems(profileId: string) {
     if (!order.items || !Array.isArray(order.items)) continue
     if (!order.profile_id) continue
 
-    const restaurantId = `${order.profile_id}_${order.restaurant_name.trim().toLowerCase()}`
+    const restaurantId = buildRestaurantId(order.profile_id, order.restaurant_name)
     
     // Ensure ordered_at is a valid Date
     let orderedAt: Date
@@ -134,7 +135,7 @@ export async function syncRestaurantDates(profileId: string) {
     const data = orderDoc.data()
     if (!data.restaurant_name) return
     
-    const restId = `${profileId}_${data.restaurant_name.trim().toLowerCase()}`
+    const restId = buildRestaurantId(profileId, data.restaurant_name)
     
     let orderedAt: Date
     if (data.ordered_at instanceof Timestamp) {

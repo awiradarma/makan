@@ -6,4 +6,5 @@ functions/lib
 functions/node_modules
 *.log
 .vercel
+.firebase/
 coverage

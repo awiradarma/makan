@@ -2,12 +2,13 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Receipt images — only profile members can read or upload
+    // Receipt images — only profile members can read, upload, or delete
     match /receipts/{profileId}/{allPaths=**} {
       allow read: if isProfileMember(profileId);
-      allow write: if isProfileMember(profileId)
-                   && request.resource.size < 10 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+      allow create, update: if isProfileMember(profileId)
+                            && request.resource.size < 10 * 1024 * 1024
+                            && request.resource.contentType.matches('image/.*');
+      allow delete: if isProfileMember(profileId);
     }
 
     function isProfileMember(profileId) {

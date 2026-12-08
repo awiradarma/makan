@@ -219,7 +219,7 @@ describe('SundayTradition: spinning', () => {
   })
 })
 
-describe('SundayTradition: global bans', () => {
+describe('SundayTradition: global bans & rotation ordering', () => {
   it('leaves globally banned restaurants off the wheel', async () => {
     seed('A')
     seed('Banned', { is_disliked: true })
@@ -227,5 +227,18 @@ describe('SundayTradition: global bans', () => {
     // with only 1 eligible restaurant the wheel should not be spinnable
     expect(await screen.findByText('Add at least 2 restaurants to the rotation to spin!')).toBeInTheDocument()
     expect(spinButton()).toBeDisabled()
+  })
+
+  it('orders eligible restaurants by least-recently visited and notes when >12 exist', async () => {
+    for (let i = 0; i < 15; i++) {
+      seed(`R${String(i).padStart(2, '0')}`, {
+        last_ordered_at: fs.Timestamp.fromDate(new Date(Date.UTC(2025, 0, i + 1))),
+      })
+    }
+    renderPage()
+    expect(await screen.findByText('Showing 12 least-recently visited of 15 eligible restaurants')).toBeInTheDocument()
+    await spinToEnd(findRand((n) => n <= 1.4 * Math.PI))
+    const winner = document.querySelector('.winner-card__name')!.textContent!
+    expect(['R12', 'R13', 'R14']).not.toContain(winner)
   })
 })

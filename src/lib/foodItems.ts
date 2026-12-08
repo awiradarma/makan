@@ -1,5 +1,6 @@
 import { doc, setDoc, increment, serverTimestamp, Timestamp, getDoc } from 'firebase/firestore'
 import { db } from './firebase'
+import { buildRestaurantId } from './restaurants'
 import type { Order, OrderItem } from '@/types'
 
 /**
@@ -22,7 +23,7 @@ export async function updateFoodItems(
   if (!order.restaurant_name?.trim()) return
 
   const { incrementCount = true } = options
-  const restaurantId = `${order.profile_id}_${order.restaurant_name.trim().toLowerCase()}`
+  const restaurantId = buildRestaurantId(order.profile_id, order.restaurant_name)
   
   // Ensure ordered_at is a Date for Timestamp.fromDate
   const orderedDate = order.ordered_at instanceof Timestamp 

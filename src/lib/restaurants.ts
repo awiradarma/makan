@@ -13,6 +13,15 @@ import { db } from './firebase'
 import { normalizeItemName } from './foodItems'
 import type { Restaurant, FoodItem } from '@/types'
 
+/**
+ * Builds a Firestore-safe composite document ID for a restaurant,
+ * sanitizing "/" characters that Firestore interprets as path separators.
+ */
+export function buildRestaurantId(profileId: string, name: string): string {
+  const normalized = name.trim().toLowerCase().replace(/\//g, '_')
+  return `${profileId}_${normalized}`
+}
+
 const getMillis = (date: any) => {
   if (!date) return 0
   if (typeof date.toMillis === 'function') return date.toMillis()

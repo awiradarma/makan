@@ -4,14 +4,14 @@ import * as crypto from "crypto";
 import { parseReceiptFromText } from "./parser";
 
 /**
- * HTTP endpoint for SendGrid Inbound Parse webhook.
+ * HTTP endpoint for ForwardEmail.net inbound webhook.
  *
- * SendGrid POSTs multipart/form-data with fields:
- * - to: recipient email
+ * ForwardEmail POSTs JSON payloads with fields (top-level or nested under `headers`):
+ * - to: recipient email (token@inbound.domain.com)
  * - from: sender email
  * - subject: email subject
- * - text: plain text body
- * - html: HTML body
+ * - text / html: email body
+ * - messageId: RFC 5322 Message-ID used for idempotency
  */
 export const emailWebhook = onRequest(
   { secrets: ["GEMINI_API_KEY", "FORWARD_EMAIL_WEBHOOK_SECRET"], invoker: "public" },
@@ -198,8 +198,8 @@ export const emailWebhook = onRequest(
         },
       });
 
-      // Upsert restaurant
-      const restKey = `${profileId}_${parsed.restaurant_name.toLowerCase().trim()}`;
+      // Upsert restaurant (sanitize "/" so Firestore doesn't treat it as a path separator)
+      const restKey = `${profileId}_${parsed.restaurant_name.toLowerCase().trim().replace(/\//g, "_")}`;
       const restRef = db.collection("restaurants").doc(restKey);
       const restSnap = await restRef.get();
 

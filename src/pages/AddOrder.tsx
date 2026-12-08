@@ -17,7 +17,24 @@ import { useProfile } from '@/contexts/ProfileContext'
 import { updateFoodItems } from '@/lib/foodItems'
 import { TagInput } from '@/components/TagInput'
 import { geocodeAddress } from '@/lib/geocoding'
+import { formatLocalDateInput, parseLocalDateInput } from '@/lib/dates'
 import type { OrderItem, ParsedReceipt, Order } from '@/types'
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      const result = reader.result as string | null
+      if (!result) {
+        reject(new Error('Failed to read image file'))
+        return
+      }
+      resolve(result.split(',')[1] || '')
+    }
+    reader.onerror = () => reject(reader.error || new Error('Failed to read image file'))
+    reader.readAsDataURL(file)
+  })
+}
 
 type Mode = 'choose' | 'photo' | 'manual' | 'review'
 
@@ -40,8 +57,8 @@ export default function AddOrder() {
   const [currency, setCurrency] = useState<'USD' | 'IDR'>(
     activeProfile?.default_currency || 'USD'
   )
-  const [orderedAt, setOrderedAt] = useState(
-    new Date().toISOString().split('T')[0]
+  const [orderedAt, setOrderedAt] = useState(() =>
+    formatLocalDateInput(new Date())
   )
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [orderType, setOrderType] = useState<'Photo' | 'Manual'>('Manual')
@@ -67,40 +84,39 @@ export default function AddOrder() {
       const url = await getDownloadURL(storageRef)
       setImageUrl(url)
 
-      // Convert to base64
-      const reader = new FileReader()
-      reader.onloadend = async () => {
-        const base64 = (reader.result as string).split(',')[1]
+      const base64 = await readFileAsBase64(photoFile)
 
-        // Call Cloud Function
-        const parseReceipt = httpsCallable<
-          { base64_image: string; profile_id: string },
-          ParsedReceipt
-        >(functions, 'parseReceiptPhoto')
+      // Call Cloud Function
+      const parseReceipt = httpsCallable<
+        { base64_image: string; profile_id: string; mime_type?: string },
+        ParsedReceipt
+      >(functions, 'parseReceiptPhoto')
 
-        const result = await parseReceipt({
-          base64_image: base64,
-          profile_id: activeProfile.id,
-        })
+      const result = await parseReceipt({
+        base64_image: base64,
+        profile_id: activeProfile.id,
+        mime_type: photoFile.type || 'image/jpeg',
+      })
 
-        const parsed = result.data
-        console.log('Parsed Receipt Data:', parsed)
-        setRestaurantName(parsed.restaurant_name)
-        setRestaurantAddress(parsed.restaurant_address || '')
-        setItems(parsed.items.length > 0 ? parsed.items : [{ name: '', price: 0 }])
-        setTotalAmount(parsed.total_amount)
-        setCurrency(parsed.currency)
-        if (parsed.date) setOrderedAt(parsed.date)
-        setOrderType('Photo')
-        setMode('review')
-        setLoading(false)
+      const parsed = result.data
+      console.log('Parsed Receipt Data:', parsed)
+      setRestaurantName(parsed.restaurant_name)
+      setRestaurantAddress(parsed.restaurant_address || '')
+      if (parsed.restaurant_tags?.length) {
+        setRestaurantTags(parsed.restaurant_tags)
       }
-      reader.readAsDataURL(photoFile)
+      setItems(parsed.items.length > 0 ? parsed.items : [{ name: '', price: 0 }])
+      setTotalAmount(parsed.total_amount)
+      setCurrency(parsed.currency)
+      if (parsed.date) setOrderedAt(parsed.date)
+      setOrderType('Photo')
+      setMode('review')
     } catch (err) {
       console.error('Photo parse error:', err)
       // Fallback to manual mode with the uploaded image
       setOrderType('Photo')
       setMode('review')
+    } finally {
       setLoading(false)
     }
   }
@@ -127,7 +143,7 @@ export default function AddOrder() {
 
     try {
       const validItems = items.filter((item) => item.name.trim())
-      const orderedDate = new Date(orderedAt)
+      const orderedDate = parseLocalDateInput(orderedAt)
 
       // Save the order
       const orderData: Omit<Order, 'id'> = {
@@ -179,9 +195,14 @@ export default function AddOrder() {
       if (restSnap.exists()) {
         const currentData = restSnap.data()
         const currentLastOrderedAt = currentData.last_ordered_at?.toDate() || new Date(0)
+        const mergedTags = Array.from(
+          new Set([...(currentData.tags || []), ...restaurantTags])
+        )
         
         const updates: any = {
           ...restData,
+          address: restaurantAddress.trim() || currentData.address || null,
+          tags: mergedTags,
           order_count: (currentData.order_count || 0) + 1,
         }
 

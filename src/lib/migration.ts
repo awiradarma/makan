@@ -167,30 +167,36 @@ export async function syncRestaurantDates(profileId: string) {
     }
   })
 
-  // Update restaurants
-  const batch = writeBatch(db)
+  // Update restaurants in chunks of 400 to stay under Firestore's 500-op batch limit
   const entries = Object.entries(restaurantStats)
-  
-  for (const [id, stats] of entries) {
-    const restRef = doc(db, 'restaurants', id)
-    const restSnap = await getDoc(restRef)
-    const currentData = restSnap.exists() ? restSnap.data() : null
-    
-    const updates: any = {
-      profile_id: profileId, // Explicitly set profile_id
-      last_ordered_at: Timestamp.fromDate(stats.last_ordered_at),
-      order_count: stats.order_count,
-      updated_at: serverTimestamp(),
-    }
-    
-    // If restaurant has no tags, use aggregated ones
-    if (stats.tags && stats.tags.size > 0 && (!currentData || !currentData.tags || currentData.tags.length === 0)) {
-      updates.tags = Array.from(stats.tags)
+  const chunkSize = 400
+
+  for (let i = 0; i < entries.length; i += chunkSize) {
+    const batch = writeBatch(db)
+    const chunk = entries.slice(i, i + chunkSize)
+
+    for (const [id, stats] of chunk) {
+      const restRef = doc(db, 'restaurants', id)
+      const restSnap = await getDoc(restRef)
+      const currentData = restSnap.exists() ? restSnap.data() : null
+
+      const updates: any = {
+        profile_id: profileId, // Explicitly set profile_id
+        last_ordered_at: Timestamp.fromDate(stats.last_ordered_at),
+        order_count: stats.order_count,
+        updated_at: serverTimestamp(),
+      }
+
+      // If restaurant has no tags, use aggregated ones
+      if (stats.tags && stats.tags.size > 0 && (!currentData || !currentData.tags || currentData.tags.length === 0)) {
+        updates.tags = Array.from(stats.tags)
+      }
+
+      batch.set(restRef, updates, { merge: true })
     }
 
-    batch.set(restRef, updates, { merge: true })
+    await batch.commit()
   }
-  
-  await batch.commit()
+
   return entries.length
 }

@@ -336,32 +336,32 @@ describe('OrderDetail: saving', () => {
     })
   })
 
-  describe('known defects (flip to passing once fixed)', () => {
-    it.fails('propagates item/rating edits on an already confirmed order to food items', async () => {
-      seedOrder({ status: 'confirmed', items: [{ name: 'Nasi Goreng', price: 25000 }], total_amount: 25000 })
-      seedRestaurant('Warung Bu Ani')
-      fs.__seed('food_items', 'p1_p1_warung bu ani_nasi_goreng', {
-        profile_id: 'p1',
-        restaurant_id: 'p1_warung bu ani',
-        restaurant_name: 'Warung Bu Ani',
-        name: 'Nasi Goreng',
-        order_count: 1,
-      })
-      renderPage()
-      await loaded()
-      await userEvent.click(screen.getAllByText('🤩')[0])
-      await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
-      await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Order updated'))
-      expect(fs.__get('food_items', 'p1_p1_warung bu ani_nasi_goreng')!.rating).toBe(5)
+  it('propagates item/rating edits on an already confirmed order to food items without double-counting', async () => {
+    seedOrder({ status: 'confirmed', items: [{ name: 'Nasi Goreng', price: 25000 }], total_amount: 25000 })
+    seedRestaurant('Warung Bu Ani')
+    fs.__seed('food_items', 'p1_p1_warung bu ani_nasi_goreng', {
+      profile_id: 'p1',
+      restaurant_id: 'p1_warung bu ani',
+      restaurant_name: 'Warung Bu Ani',
+      name: 'Nasi Goreng',
+      order_count: 1,
     })
+    renderPage()
+    await loaded()
+    await userEvent.click(screen.getAllByText('🤩')[0])
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Order updated'))
+    const item = fs.__get('food_items', 'p1_p1_warung bu ani_nasi_goreng')!
+    expect(item.rating).toBe(5)
+    expect(item.order_count).toBe(1)
+  })
 
-    it.fails('shows the order date in the local calendar day (UTC shift in the evening)', async () => {
-      // 20:00 on Mar 10 in America/Chicago (CDT, UTC-5) == 01:00Z on Mar 11
-      seedOrder({ ordered_at: ts('2025-03-11T01:00:00Z') })
-      renderPage()
-      await loaded()
-      expect(dateInput().value).toBe('2025-03-10')
-    })
+  it('shows the order date in the local calendar day (no UTC shift in the evening)', async () => {
+    // 20:00 on Mar 10 in America/Chicago (CDT, UTC-5) == 01:00Z on Mar 11
+    seedOrder({ ordered_at: ts('2025-03-11T01:00:00Z') })
+    renderPage()
+    await loaded()
+    expect(dateInput().value).toBe('2025-03-10')
   })
 
   it('wires the active member into the rating attribution', async () => {

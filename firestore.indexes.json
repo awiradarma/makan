@@ -9,11 +9,36 @@
       ]
     },
     {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "profile_id", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "ordered_at", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "restaurants",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "profile_id", "order": "ASCENDING" },
         { "fieldPath": "last_ordered_at", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "restaurants",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "profile_id", "order": "ASCENDING" },
+        { "fieldPath": "order_count", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "food_items",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "profile_id", "order": "ASCENDING" },
+        { "fieldPath": "order_count", "order": "DESCENDING" }
       ]
     }
   ],

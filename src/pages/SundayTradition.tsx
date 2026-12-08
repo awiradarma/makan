@@ -39,8 +39,10 @@ export default function SundayTradition() {
       const snap = await getDocs(q)
       const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as Restaurant))
       
-      // Filter by "Rotation" logic (not disliked, and potentially liked or neutral)
-      let inRotation = all.filter(r => !r.disliked_by?.includes(activeMember || ''))
+      // Filter by "Rotation" logic (not globally banned and not disliked by active member)
+      let inRotation = all.filter(
+        r => !r.is_disliked && !r.disliked_by?.includes(activeMember || '')
+      )
       
       // Proximity filter
       if (maxDistance !== null && location) {
@@ -119,9 +121,10 @@ export default function SundayTradition() {
       
       // Angle 0 is at 3 o'clock. Arrow is at 12 o'clock (-PI/2)
       // So relative to rotationRef.current, the arrow points to:
-      // (-PI/2 - rotationRef.current) normalized
-      const pointerAngle = (1.5 * Math.PI - normalizedRotation) % (2 * Math.PI)
-      const index = Math.floor(pointerAngle / sliceAngle)
+      // (1.5*PI - normalizedRotation) normalized into [0, 2*PI)
+      const twoPi = 2 * Math.PI
+      const pointerAngle = (((1.5 * Math.PI - normalizedRotation) % twoPi) + twoPi) % twoPi
+      const index = Math.floor(pointerAngle / sliceAngle) % restaurants.length
       setWinner(restaurants[index] || null)
     }
   }, [drawWheel, restaurants])
@@ -137,6 +140,14 @@ export default function SundayTradition() {
   useEffect(() => {
     drawWheel()
   }, [drawWheel])
+
+  useEffect(() => {
+    return () => {
+      if (requestRef.current !== null) {
+        cancelAnimationFrame(requestRef.current)
+      }
+    }
+  }, [])
 
   if (loading) {
     return <div className="page-container flex-center" style={{ paddingTop: '8rem' }}><div className="spinner" /></div>

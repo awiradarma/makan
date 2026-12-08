@@ -132,11 +132,9 @@ describe('syncRestaurantDates', () => {
     expect(await syncRestaurantDates(P)).toBe(0)
   })
 
-  describe('known defects (flip to passing once fixed)', () => {
-    it.fails('supports more than 500 restaurants (single unchunked batch today)', async () => {
-      for (let i = 0; i < 520; i++) seedOrder(`o${i}`, { restaurant_name: `Resto ${i}` })
-      expect(await syncRestaurantDates(P)).toBe(520)
-    })
+  it('supports more than 500 restaurants via chunked batches', async () => {
+    for (let i = 0; i < 520; i++) seedOrder(`o${i}`, { restaurant_name: `Resto ${i}` })
+    expect(await syncRestaurantDates(P)).toBe(520)
   })
 })
 

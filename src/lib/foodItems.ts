@@ -13,10 +13,15 @@ export function normalizeItemName(name: string): string {
  * Updates or creates FoodItem records for each item in an order.
  * This should be called when an order is confirmed or edited.
  */
-export async function updateFoodItems(order: Order, activeMember?: string | null) {
+export async function updateFoodItems(
+  order: Order,
+  activeMember?: string | null,
+  options: { incrementCount?: boolean } = {}
+) {
   if (order.status !== 'confirmed') return
   if (!order.restaurant_name?.trim()) return
 
+  const { incrementCount = true } = options
   const restaurantId = `${order.profile_id}_${order.restaurant_name.trim().toLowerCase()}`
   
   // Ensure ordered_at is a Date for Timestamp.fromDate
@@ -31,15 +36,20 @@ export async function updateFoodItems(order: Order, activeMember?: string | null
     const foodItemId = `${order.profile_id}_${restaurantId}_${itemSlug}`
     const foodItemRef = doc(db, 'food_items', foodItemId)
     const foodItemSnap = await getDoc(foodItemRef)
+    const exists = foodItemSnap.exists()
+    const currentData = exists ? foodItemSnap.data() : null
     
     let shouldUpdateDate = true
-    if (foodItemSnap.exists()) {
-      const currentData = foodItemSnap.data()
+    if (currentData) {
       const currentLastOrderedAt = currentData.last_ordered_at?.toDate() || new Date(0)
       if (orderedDate <= currentLastOrderedAt) {
         shouldUpdateDate = false
       }
     }
+
+    const existingTags: string[] = Array.isArray(currentData?.tags) ? currentData.tags : []
+    const incomingTags: string[] = Array.isArray(item.tags) ? item.tags : []
+    const mergedTags = Array.from(new Set([...existingTags, ...incomingTags]))
 
     await setDoc(
       foodItemRef,
@@ -48,6 +58,7 @@ export async function updateFoodItems(order: Order, activeMember?: string | null
         restaurant_id: restaurantId,
         restaurant_name: order.restaurant_name.trim(),
         name: item.name.trim(),
+        tags: mergedTags,
         // We use the most recent rating if provided
         ...(item.rating !== undefined ? { rating: item.rating } : {}),
         // Add member-specific rating if we know who it is
@@ -56,7 +67,7 @@ export async function updateFoodItems(order: Order, activeMember?: string | null
             [activeMember]: item.rating
           }
         } : {}),
-        order_count: increment(1),
+        ...(incrementCount ? { order_count: increment(1) } : (!exists ? { order_count: 1 } : {})),
         ...(shouldUpdateDate ? { last_ordered_at: Timestamp.fromDate(orderedDate) } : {}),
         updated_at: serverTimestamp(),
       },

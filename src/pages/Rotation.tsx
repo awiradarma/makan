@@ -77,7 +77,7 @@ export default function Rotation() {
     let matchesSearch = true
     if (query) {
       const matchesName = r.name.toLowerCase().includes(query)
-      const matchesTags = r.tags.some(tag => tag.toLowerCase().includes(query))
+      const matchesTags = (r.tags || []).some(tag => tag.toLowerCase().includes(query))
       matchesSearch = matchesName || matchesTags
     }
     if (!matchesSearch) return false
@@ -193,7 +193,7 @@ export default function Rotation() {
                     {' · '}
                     {restaurant.order_count} order{restaurant.order_count === 1 ? '' : 's'} total
                   </div>
-                  {restaurant.tags.length > 0 && (
+                  {restaurant.tags && restaurant.tags.length > 0 && (
                     <div className="rotation-card__tags">
                       {restaurant.tags.map((tag) => (
                         <span key={tag} className="tag tag--muted">

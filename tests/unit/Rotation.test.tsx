@@ -269,12 +269,10 @@ describe('Rotation page', () => {
     expect(screen.getByText('TRADITION PAGE')).toBeInTheDocument()
   })
 
-  describe('known defects (flip to passing once fixed)', () => {
-    it.fails('does not crash for restaurants that have no tags field', async () => {
-      seed('Legacy', { tags: undefined })
-      renderPage()
-      expect(await screen.findByText('Legacy')).toBeInTheDocument()
-      expect(screen.queryByText('BOUNDARY_CAUGHT_ERROR')).toBeNull()
-    })
+  it('does not crash for restaurants that have no tags field', async () => {
+    seed('Legacy', { tags: undefined })
+    renderPage()
+    expect(await screen.findByText('Legacy')).toBeInTheDocument()
+    expect(screen.queryByText('BOUNDARY_CAUGHT_ERROR')).toBeNull()
   })
 })

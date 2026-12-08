@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
-import { collection, query, where, onSnapshot, doc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore'
+import { collection, query, where, onSnapshot, getDocs, writeBatch, doc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useProfile } from '@/contexts/ProfileContext'
 import { useLocation } from '@/contexts/LocationContext'
@@ -151,8 +151,10 @@ export default function FoodLibrary() {
     setIsSavingRest(true)
     const loadingToast = toast.loading('Updating restaurant...')
     try {
+      const currentRest = restaurants.find(r => r.id === editingRestId)
+      const trimmedName = editRestName.trim()
       const updates: any = {
-        name: editRestName,
+        name: trimmedName,
         address: editRestAddress,
         tags: editRestTags,
         lat: editRestLat,
@@ -160,6 +162,39 @@ export default function FoodLibrary() {
         updated_at: new Date()
       }
       await updateDoc(doc(db, 'restaurants', editingRestId), updates)
+
+      if (activeProfile && currentRest && currentRest.name !== trimmedName) {
+        const [ordersSnap, itemsSnap] = await Promise.all([
+          getDocs(
+            query(
+              collection(db, 'orders'),
+              where('profile_id', '==', activeProfile.id),
+              where('restaurant_name', '==', currentRest.name)
+            )
+          ),
+          getDocs(
+            query(
+              collection(db, 'food_items'),
+              where('profile_id', '==', activeProfile.id),
+              where('restaurant_id', '==', editingRestId)
+            )
+          ),
+        ])
+
+        const refs = [...ordersSnap.docs.map(d => d.ref), ...itemsSnap.docs.map(d => d.ref)]
+        const chunkSize = 400
+        for (let i = 0; i < refs.length; i += chunkSize) {
+          const batch = writeBatch(db)
+          refs.slice(i, i + chunkSize).forEach(ref => {
+            batch.update(ref, {
+              restaurant_name: trimmedName,
+              updated_at: new Date(),
+            })
+          })
+          await batch.commit()
+        }
+      }
+
       toast.success('Restaurant updated', { id: loadingToast })
       setEditingRestId(null)
     } catch (err) {

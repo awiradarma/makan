@@ -162,15 +162,14 @@ describe('mergeRestaurants', () => {
     })
   })
 
-  describe('known defects (flip to passing once fixed)', () => {
-    it.fails('handles more than 500 affected documents (needs chunked batches)', async () => {
-      seedRestaurant('Target')
-      seedRestaurant('Source')
-      for (let i = 0; i < 520; i++) {
-        fs.__seed('orders', `bulk-${i}`, { profile_id: P, restaurant_name: 'Source' })
-      }
-      await mergeRestaurants(P, rid('Target'), rid('Source'))
-      expect(fs.__get('orders', 'bulk-519')!.restaurant_name).toBe('Target')
-    })
+  it('handles more than 500 affected documents via chunked batches', async () => {
+    seedRestaurant('Target')
+    seedRestaurant('Source')
+    for (let i = 0; i < 520; i++) {
+      fs.__seed('orders', `bulk-${i}`, { profile_id: P, restaurant_name: 'Source' })
+    }
+    await mergeRestaurants(P, rid('Target'), rid('Source'))
+    expect(fs.__get('orders', 'bulk-519')!.restaurant_name).toBe('Target')
+    expect(fs.__get('restaurants', rid('Source'))).toBeUndefined()
   })
 })

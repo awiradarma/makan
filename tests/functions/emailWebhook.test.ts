@@ -338,13 +338,13 @@ describe('emailWebhook: failures', () => {
   })
 })
 
-describe('emailWebhook: known defects (flip to passing once fixed)', () => {
-  it.fails('persists Gemini-extracted restaurant_tags on new restaurants', async () => {
+describe('emailWebhook: tags & date monotonicity', () => {
+  it('persists Gemini-extracted restaurant_tags on new restaurants', async () => {
     await handler(post(baseBody()), makeRes())
     expect(h.admin.get('restaurants', 'prof1_warung bu ani')!.tags).toEqual(['Indonesian'])
   })
 
-  it.fails('does not move last_ordered_at backwards for an older forwarded receipt', async () => {
+  it('does not move last_ordered_at backwards for an older forwarded receipt', async () => {
     h.admin.seed('restaurants', 'prof1_warung bu ani', {
       profile_id: 'prof1',
       name: 'Warung Bu Ani',

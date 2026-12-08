@@ -211,24 +211,21 @@ describe('SundayTradition: spinning', () => {
     expect(await screen.findByText(/0\.8 km away/)).toBeInTheDocument()
   })
 
-  describe('known defects (flip to passing once fixed)', () => {
-    it.fails('always announces a winner (≈ a quarter of spins end with no winner)', async () => {
-      renderPage()
-      await screen.findByText('SPIN!')
-      // final rotation normalised to (1.5π, 2π): the pointer angle goes negative → index < 0 → null
-      await spinToEnd(findRand((n) => n > 1.5 * Math.PI + 0.1))
-      await waitFor(() => expect(document.querySelector('.winner-card__name')).not.toBeNull(), { timeout: 300 })
-    })
+  it('always announces a winner even when final rotation lands in the last quarter turn', async () => {
+    renderPage()
+    await screen.findByText('SPIN!')
+    await spinToEnd(findRand((n) => n > 1.5 * Math.PI + 0.1))
+    await waitFor(() => expect(document.querySelector('.winner-card__name')).not.toBeNull(), { timeout: 300 })
   })
 })
 
-describe('SundayTradition: known defects (flip to passing once fixed)', () => {
-  it.fails('leaves globally banned restaurants off the wheel', async () => {
+describe('SundayTradition: global bans', () => {
+  it('leaves globally banned restaurants off the wheel', async () => {
     seed('A')
     seed('Banned', { is_disliked: true })
     renderPage()
     // with only 1 eligible restaurant the wheel should not be spinnable
-    await screen.findByText(/SPIN!|Add at least 2/)
+    expect(await screen.findByText('Add at least 2 restaurants to the rotation to spin!')).toBeInTheDocument()
     expect(spinButton()).toBeDisabled()
   })
 })

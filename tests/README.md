@@ -23,5 +23,3 @@ Timezone is pinned to `America/Chicago` in [vitest.config.ts](../vitest.config.t
 Every confirmed bug has a test that asserts the **correct** behaviour and is wrapped in `it.fails(...)`, grouped under a
 `known defects (flip to passing once fixed)` block. They currently pass *because the bug exists*. When you fix a bug the test
 starts failing with "Expect test to fail" — just change `it.fails` to `it` to turn it into a regression test.
-
-Not automatable without a code change: the photo-parse failure that leaves the spinner stuck (`it.todo` in `AddOrder.test.tsx`).

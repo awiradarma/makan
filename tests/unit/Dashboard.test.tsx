@@ -352,16 +352,17 @@ describe('Dashboard: insights', () => {
   })
 })
 
-describe('Dashboard: known defects (flip to passing once fixed)', () => {
-  it.fails('does not add up amounts of different currencies into one total', async () => {
+describe('Dashboard: multi-currency & preference sync', () => {
+  it('does not add up amounts of different currencies into one total', async () => {
     seedOrder('idr', { currency: 'IDR', total_amount: 150000, items: [], ordered_at: ts(1) })
     seedOrder('usd', { currency: 'USD', total_amount: 25, items: [], ordered_at: ts(2) })
     renderPage()
     await screen.findByText('Resto idr')
     expect(screen.queryByText('$150025.00')).toBeNull()
+    expect(within(screen.getByText('Spent').parentElement as HTMLElement).getByText('$25.00 · Rp 150.000')).toBeInTheDocument()
   })
 
-  it.fails('enforces like/dislike mutual exclusion in the optimistic UI update', async () => {
+  it('enforces like/dislike mutual exclusion in the optimistic UI update', async () => {
     fs.__seed('restaurants', 'p1_resto a', {
       profile_id: 'p1',
       name: 'Resto A',

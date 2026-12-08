@@ -205,18 +205,24 @@ export const emailWebhook = onRequest(
 
       if (restSnap.exists) {
         const data = restSnap.data()!;
-        await restRef.update({
-          last_ordered_at: orderedAt,
+        const existingMillis = data.last_ordered_at?.toDate
+          ? data.last_ordered_at.toDate().getTime()
+          : 0;
+        const updates: Record<string, unknown> = {
           order_count: (data.order_count || 0) + 1,
           address: parsed.restaurant_address || data.address || null,
-        });
+        };
+        if (orderedAt.toDate().getTime() > existingMillis) {
+          updates.last_ordered_at = orderedAt;
+        }
+        await restRef.update(updates);
       } else {
         await restRef.set({
           profile_id: profileId,
           name: parsed.restaurant_name,
           address: parsed.restaurant_address || null,
           is_disliked: false,
-          tags: [],
+          tags: Array.isArray(parsed.restaurant_tags) ? parsed.restaurant_tags : [],
           last_ordered_at: orderedAt,
           order_count: 1,
         });

@@ -67,6 +67,7 @@ export interface FoodItem {
 export interface ParsedReceipt {
   restaurant_name: string
   restaurant_address: string | null
+  restaurant_tags?: string[]
   date: string
   items: OrderItem[]
   total_amount: number

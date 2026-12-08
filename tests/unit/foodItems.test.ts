@@ -160,13 +160,15 @@ describe('updateFoodItems', () => {
     })
   })
 
-  describe('known defects (flip to passing once fixed)', () => {
-    it.fails('copies item tags onto the food item', async () => {
-      await updateFoodItems(makeOrder({ items: [{ name: 'Rendang', price: 1, tags: ['spicy'] }] }))
-      const item = fs.__get('food_items', fid('Warung Bu Ani', 'rendang'))!
-      expect(item.tags).toEqual(['spicy'])
-    })
+  it('copies and merges item tags onto the food item', async () => {
+    await updateFoodItems(makeOrder({ items: [{ name: 'Rendang', price: 1, tags: ['spicy'] }] }))
+    await updateFoodItems(makeOrder({ id: 'o2', items: [{ name: 'Rendang', price: 1, tags: ['beef', 'spicy'] }] }))
+    const item = fs.__get('food_items', fid('Warung Bu Ani', 'rendang'))!
+    expect(item.tags).toEqual(['spicy', 'beef'])
+  })
 
+  describe('known defects (flip to passing once fixed)', () => {
+    // Requires a live Firestore migration of existing food_items doc IDs before changing.
     it.fails('stores restaurant_id without the duplicated profile prefix in the doc id', async () => {
       await updateFoodItems(makeOrder())
       const [doc] = fs.__all('food_items')

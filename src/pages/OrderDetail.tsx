@@ -7,6 +7,7 @@ import { updateFoodItems } from '@/lib/foodItems'
 import { useProfile } from '@/contexts/ProfileContext'
 import { TagInput } from '@/components/TagInput'
 import { geocodeAddress } from '@/lib/geocoding'
+import { formatLocalDateInput, parseLocalDateInput } from '@/lib/dates'
 import type { Order, OrderItem } from '@/types'
 
 
@@ -45,7 +46,7 @@ export default function OrderDetail() {
           setRestaurantAddress(data.restaurant_address || '')
           setItems(data.items?.map(item => ({ ...item, tags: item.tags || [] })) || [])
           setTotalAmount(data.total_amount)
-          setOrderedAt(date.toISOString().split('T')[0])
+          setOrderedAt(formatLocalDateInput(date))
 
           // Fetch restaurant tags
           const restId = `${data.profile_id}_${data.restaurant_name.trim().toLowerCase()}`
@@ -90,12 +91,13 @@ export default function OrderDetail() {
     setSaving(true)
 
     try {
+      const parsedOrderedAt = parseLocalDateInput(orderedAt)
       const firestoreData: any = {
         restaurant_name: restaurantName,
         restaurant_address: restaurantAddress,
         items: items,
         total_amount: totalAmount,
-        ordered_at: Timestamp.fromDate(new Date(orderedAt)),
+        ordered_at: Timestamp.fromDate(parsedOrderedAt),
         updated_at: serverTimestamp(),
       }
 
@@ -134,7 +136,7 @@ export default function OrderDetail() {
         
         // Only update last_ordered_at if the order being saved is newer
         const updates: any = { ...restData }
-        const newOrderDate = new Date(orderedAt)
+        const newOrderDate = parsedOrderedAt
         
         if (newOrderDate > currentLastOrderedAt) {
           updates.last_ordered_at = Timestamp.fromDate(newOrderDate)
@@ -151,7 +153,7 @@ export default function OrderDetail() {
           profile_id: order.profile_id,
           is_disliked: false,
           order_count: 1,
-          last_ordered_at: Timestamp.fromDate(new Date(orderedAt)),
+          last_ordered_at: Timestamp.fromDate(parsedOrderedAt),
         })
       }
 
@@ -175,7 +177,7 @@ export default function OrderDetail() {
         restaurant_address: restaurantAddress,
         items: items,
         total_amount: totalAmount,
-        ordered_at: new Date(orderedAt),
+        ordered_at: parsedOrderedAt,
         status: confirmReview ? 'confirmed' : order.status,
       }
       
@@ -183,6 +185,9 @@ export default function OrderDetail() {
         await updateFoodItems(fullUpdatedOrder, activeMember)
         toast.success('Order reviewed and confirmed!')
       } else {
+        if (fullUpdatedOrder.status === 'confirmed') {
+          await updateFoodItems(fullUpdatedOrder, activeMember, { incrementCount: false })
+        }
         toast.success('Order updated')
       }
       

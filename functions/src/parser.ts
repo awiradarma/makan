@@ -53,7 +53,7 @@ export async function parseReceiptFromText(
   console.log(`Gemini response: ${text}`);
 
   try {
-    const jsonStr = text.replace(/^```json?\n?/i, "").replace(/\n?```$/i, "").trim();
+    const jsonStr = text.replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?\s*```$/i, "").trim();
     const parsed = JSON.parse(jsonStr) as ParsedReceipt;
     console.log("Parsed result:", JSON.stringify(parsed));
     return parsed;
@@ -84,7 +84,7 @@ export async function parseReceiptFromImage(
   console.log(`Gemini image response: ${text}`);
 
   try {
-    const jsonStr = text.replace(/^```json?\n?/i, "").replace(/\n?```$/i, "").trim();
+    const jsonStr = text.replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?\s*```$/i, "").trim();
     const parsed = JSON.parse(jsonStr) as ParsedReceipt;
     console.log("Parsed result:", JSON.stringify(parsed));
     return parsed;

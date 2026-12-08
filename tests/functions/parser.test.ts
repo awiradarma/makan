@@ -63,8 +63,7 @@ describe('parseReceiptFromText', () => {
     expect(await parseReceiptFromText('x', '2025-03-10')).toEqual(receipt)
   })
 
-  // Known defect: the fence regex is /^```json?\n?/ which requires "jso", so a bare ``` fence is not stripped.
-  it.fails('strips bare ``` fences (without a language tag)', async () => {
+  it('strips bare ``` fences (without a language tag)', async () => {
     respond('```\n' + JSON.stringify(receipt) + '\n```')
     expect(await parseReceiptFromText('x', '2025-03-10')).toEqual(receipt)
   })

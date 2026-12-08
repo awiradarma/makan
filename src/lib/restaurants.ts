@@ -55,13 +55,16 @@ export async function mergeRestaurants(
   )
   const ordersSnap = await getDocs(ordersQuery)
   
-  const batch = writeBatch(db)
-  
+  const CHUNK_SIZE = 400
+  const ops: Array<(b: ReturnType<typeof writeBatch>) => void> = []
+
   ordersSnap.docs.forEach(orderDoc => {
-    batch.update(orderDoc.ref, {
-      restaurant_name: targetData.name,
-      updated_at: serverTimestamp()
-    })
+    ops.push(b =>
+      b.update(orderDoc.ref, {
+        restaurant_name: targetData.name,
+        updated_at: serverTimestamp()
+      })
+    )
   })
   
   // 2. Merge Food Items
@@ -100,7 +103,7 @@ export async function mergeRestaurants(
         newGlobalRating = Math.round(ratings.reduce((a, b: any) => a + b, 0) / ratings.length)
       }
 
-      batch.update(targetItemRef, {
+      const targetItemUpdate = {
         order_count: (targetItem.order_count || 0) + (sourceItem.order_count || 0),
         last_ordered_at: getMillis(sourceItem.last_ordered_at) > getMillis(targetItem.last_ordered_at)
           ? sourceItem.last_ordered_at 
@@ -109,10 +112,10 @@ export async function mergeRestaurants(
         rating: newGlobalRating,
         tags: Array.from(new Set([...(targetItem.tags || []), ...(sourceItem.tags || [])])),
         updated_at: serverTimestamp()
-      })
-      
-      // Delete source item
-      batch.delete(sourceItemDoc.ref)
+      }
+
+      ops.push(b => b.update(targetItemRef, targetItemUpdate))
+      ops.push(b => b.delete(sourceItemDoc.ref))
     } else {
       // Create new food item for target (since it didn't exist)
       // Ensure no undefined values in the object
@@ -125,9 +128,8 @@ export async function mergeRestaurants(
       // Remove any undefined fields that might have come from sourceItem
       Object.keys(newItem).forEach(key => newItem[key] === undefined && delete newItem[key])
 
-      batch.set(targetItemRef, newItem)
-      // Delete source item
-      batch.delete(sourceItemDoc.ref)
+      ops.push(b => b.set(targetItemRef, newItem))
+      ops.push(b => b.delete(sourceItemDoc.ref))
     }
   }
   
@@ -136,19 +138,25 @@ export async function mergeRestaurants(
   const mergedDisliked = Array.from(new Set([...(targetData.disliked_by || []), ...(sourceData.disliked_by || [])]))
   const mergedTags = Array.from(new Set([...(targetData.tags || []), ...(sourceData.tags || [])]))
   
-  batch.update(targetRef, {
-    order_count: (targetData.order_count || 0) + (sourceData.order_count || 0),
-    last_ordered_at: getMillis(sourceData.last_ordered_at) > getMillis(targetData.last_ordered_at)
-      ? sourceData.last_ordered_at
-      : targetData.last_ordered_at,
-    faved_by: mergedFaved,
-    disliked_by: mergedDisliked,
-    tags: mergedTags,
-    updated_at: serverTimestamp()
-  })
+  ops.push(b =>
+    b.update(targetRef, {
+      order_count: (targetData.order_count || 0) + (sourceData.order_count || 0),
+      last_ordered_at: getMillis(sourceData.last_ordered_at) > getMillis(targetData.last_ordered_at)
+        ? sourceData.last_ordered_at
+        : targetData.last_ordered_at,
+      faved_by: mergedFaved,
+      disliked_by: mergedDisliked,
+      tags: mergedTags,
+      updated_at: serverTimestamp()
+    })
+  )
   
   // 4. Delete Source Restaurant
-  batch.delete(sourceRef)
+  ops.push(b => b.delete(sourceRef))
   
-  await batch.commit()
+  for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+    const batch = writeBatch(db)
+    ops.slice(i, i + CHUNK_SIZE).forEach(op => op(batch))
+    await batch.commit()
+  }
 }

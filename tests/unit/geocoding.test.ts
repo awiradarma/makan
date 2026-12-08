@@ -126,7 +126,7 @@ describe('geocodeAddress', () => {
         ? emptyResponse()
         : okResponse([{ lat: '30.1', lon: '-97.7' }])
     )
-    const result = await geocodeAddress('500 Congress Ave Suite 100, Austin TX')
+    const result = await geocodeAddress('500 Congress Ave Suite 100, Austin TX', 0)
     expect(result).toEqual({ lat: 30.1, lng: -97.7 })
     const qs = queriesOf(fetchFn).map((p) => p.get('q')!)
     expect(qs[0]).toContain('Suite 100')
@@ -135,38 +135,52 @@ describe('geocodeAddress', () => {
 
   it('strips Indonesian "No." and "Blok" tokens when cleaning', async () => {
     const fetchFn = mockFetch(() => emptyResponse())
-    await geocodeAddress('Jl. Kemang Raya No. 12 Blok A5, Jakarta')
+    await geocodeAddress('Jl. Kemang Raya No. 12 Blok A5, Jakarta', 0)
     const cleaned = queriesOf(fetchFn)[1].get('q')!
     expect(cleaned).not.toMatch(/no\.?\s*12/i)
     expect(cleaned).not.toMatch(/blok/i)
   })
 
+  it('strips "#101" style unit numbers when cleaning', async () => {
+    const fetchFn = mockFetch(() => emptyResponse())
+    await geocodeAddress('100 Main St #101, Austin', 0)
+    const cleaned = queriesOf(fetchFn)[1].get('q')!
+    expect(cleaned).not.toContain('#101')
+  })
+
   it('adds countrycodes=us for US-looking addresses', async () => {
     const fetchFn = mockFetch(() => emptyResponse())
-    await geocodeAddress('500 Congress Ave, Austin, TX')
+    await geocodeAddress('500 Congress Ave, Austin, TX', 0)
     expect(queriesOf(fetchFn).some((p) => p.get('countrycodes') === 'us')).toBe(true)
+  })
+
+  it('does not treat ordinary words/"ID" in an Indonesian address as a US state hint', async () => {
+    const fetchFn = mockFetch(() => emptyResponse())
+    await geocodeAddress('Jl. Kemang Raya, Jakarta Selatan, ID', 0)
+    expect(queriesOf(fetchFn).some((p) => p.get('countrycodes') === 'us')).toBe(false)
+    expect(queriesOf(fetchFn).some((p) => p.get('countrycodes') === 'id')).toBe(true)
   })
 
   it('adds countrycodes=id for Indonesian city names and 5-digit postal codes', async () => {
     const byCity = mockFetch(() => emptyResponse())
-    await geocodeAddress('Jl. Raya Ubud, Bali')
+    await geocodeAddress('Jl. Raya Ubud, Bali', 0)
     expect(queriesOf(byCity).some((p) => p.get('countrycodes') === 'id')).toBe(true)
 
     const byZip = mockFetch(() => emptyResponse())
-    await geocodeAddress('Jl. Melati 3, 40115')
+    await geocodeAddress('Jl. Melati 3, 40115', 0)
     expect(queriesOf(byZip).some((p) => p.get('countrycodes') === 'id')).toBe(true)
   })
 
   it('tries a first+last segment minimal query as a last resort', async () => {
     const fetchFn = mockFetch(() => emptyResponse())
-    await geocodeAddress('Foo Plaza, Level 9, Barville, Zedland')
+    await geocodeAddress('Foo Plaza, Level 9, Barville, Zedland', 0)
     const qs = queriesOf(fetchFn).map((p) => p.get('q')!)
     expect(qs[qs.length - 1]).toBe('Foo Plaza, Zedland')
   })
 
   it('returns null when every attempt comes back empty', async () => {
     mockFetch(() => emptyResponse())
-    expect(await geocodeAddress('Nowhere, Nothing')).toBeNull()
+    expect(await geocodeAddress('Nowhere, Nothing', 0)).toBeNull()
   })
 
   it('treats non-OK responses as a miss and keeps trying', async () => {
@@ -177,42 +191,28 @@ describe('geocodeAddress', () => {
         ? { ok: false, statusText: 'Too Many Requests', json: async () => [] }
         : okResponse([{ lat: '5', lon: '6' }])
     })
-    expect(await geocodeAddress('Somewhere 1')).toEqual({ lat: 5, lng: 6 })
+    expect(await geocodeAddress('Somewhere 1', 0)).toEqual({ lat: 5, lng: 6 })
     expect(calls).toBe(2)
   })
 
   it('swallows network errors and returns null', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
-    expect(await geocodeAddress('Somewhere 1')).toBeNull()
+    expect(await geocodeAddress('Somewhere 1', 0)).toBeNull()
   })
 
-  describe('known defects (flip to passing once fixed)', () => {
-    it.fails('does not strip "#101" style unit numbers when cleaning', async () => {
+  it('waits between Nominatim attempts (1 req/sec policy)', async () => {
+    vi.useFakeTimers()
+    try {
       const fetchFn = mockFetch(() => emptyResponse())
-      await geocodeAddress('100 Main St #101, Austin')
-      const cleaned = queriesOf(fetchFn)[1].get('q')!
-      expect(cleaned).not.toContain('#101')
-    })
-
-    it.fails('treats ordinary words/"ID" in an Indonesian address as a US state hint', async () => {
-      const fetchFn = mockFetch(() => emptyResponse())
-      await geocodeAddress('Jl. Kemang Raya, Jakarta Selatan, ID')
-      expect(queriesOf(fetchFn).some((p) => p.get('countrycodes') === 'us')).toBe(false)
-    })
-
-    it.fails('waits between Nominatim attempts (1 req/sec policy)', async () => {
-      vi.useFakeTimers()
-      try {
-        const fetchFn = mockFetch(() => emptyResponse())
-        const p = geocodeAddress('Foo Plaza, Level 9, Barville, Zedland')
-        await vi.advanceTimersByTimeAsync(0)
-        // after the first tick only a single request should have been fired
-        expect(fetchFn.mock.calls.length).toBeLessThanOrEqual(1)
-        await vi.runAllTimersAsync()
-        await p
-      } finally {
-        vi.useRealTimers()
-      }
-    })
+      const p = geocodeAddress('Foo Plaza, Level 9, Barville, Zedland')
+      await vi.advanceTimersByTimeAsync(0)
+      // after the first tick only a single request should have been fired
+      expect(fetchFn.mock.calls.length).toBeLessThanOrEqual(1)
+      await vi.runAllTimersAsync()
+      await p
+      expect(fetchFn.mock.calls.length).toBe(3)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

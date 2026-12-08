@@ -128,15 +128,19 @@ export default function Dashboard() {
     
     await toggleRestaurantPreference(restaurant, activeMember, type)
     
-    // Optimistic update for local state
+    // Optimistic update for local state (enforces mutual exclusion like preferences.ts)
     setRestaurants(prev => {
-      const res = prev[restaurantName.toLowerCase()]
+      const key = restaurantName.toLowerCase()
+      const res = prev[key]
       const current = res[type] || []
       const isPresent = current.includes(activeMember)
+      const otherType = type === 'faved_by' ? 'disliked_by' : 'faved_by'
+      const other = res[otherType] || []
       const next = isPresent ? current.filter(m => m !== activeMember) : [...current, activeMember]
+      const nextOther = !isPresent ? other.filter(m => m !== activeMember) : other
       return {
         ...prev,
-        [restaurantName.toLowerCase()]: { ...res, [type]: next }
+        [key]: { ...res, [type]: next, [otherType]: nextOther }
       }
     })
   }
@@ -241,7 +245,20 @@ export default function Dashboard() {
       o.ordered_at.getMonth() === now.getMonth() &&
       o.ordered_at.getFullYear() === now.getFullYear()
   )
-  const monthSpend = thisMonth.reduce((sum, o) => sum + o.total_amount, 0)
+  const defaultCurrency = activeProfile?.default_currency || 'USD'
+  const monthSpendByCurrency = thisMonth.reduce<Record<string, number>>((acc, o) => {
+    const cur = o.currency || defaultCurrency
+    acc[cur] = (acc[cur] || 0) + o.total_amount
+    return acc
+  }, {})
+  const monthSpendEntries = Object.entries(monthSpendByCurrency)
+  const monthSpendLabel =
+    monthSpendEntries.length === 0
+      ? formatCurrency(0, defaultCurrency)
+      : monthSpendEntries
+          .sort(([a], [b]) => (a === defaultCurrency ? -1 : b === defaultCurrency ? 1 : a.localeCompare(b)))
+          .map(([cur, amt]) => formatCurrency(amt, cur))
+          .join(' · ')
 
   return (
     <div className="page-container flex-col gap-lg">
@@ -331,7 +348,7 @@ export default function Dashboard() {
         )}
         <div className="stat-pill">
           <div className="stat-pill__value">
-            {formatCurrency(monthSpend, activeProfile?.default_currency || 'USD')}
+            {monthSpendLabel}
           </div>
           <div className="stat-pill__label">Spent</div>
         </div>
@@ -502,22 +519,30 @@ export default function Dashboard() {
           </div>
           <div className="card flex-col gap-sm">
             {(() => {
-              const monthlySpend: Record<string, number> = {}
+              const monthlySpend: Record<string, Record<string, number>> = {}
               orders.forEach(o => {
                 const month = o.ordered_at.toLocaleString('default', { month: 'short', year: 'numeric' })
-                monthlySpend[month] = (monthlySpend[month] || 0) + o.total_amount
+                const cur = o.currency || defaultCurrency
+                if (!monthlySpend[month]) monthlySpend[month] = {}
+                monthlySpend[month][cur] = (monthlySpend[month][cur] || 0) + o.total_amount
               })
               return Object.entries(monthlySpend)
                 .sort((a, b) => new Date(b[0]).getTime() - new Date(a[0]).getTime())
                 .slice(0, 6)
-                .map(([month, amount]) => (
-                  <div key={month} className="flex-row justify-between align-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--color-border)' }}>
-                    <span style={{ fontWeight: 500 }}>{month}</span>
-                    <span style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
-                      {formatCurrency(amount, activeProfile?.default_currency || 'USD')}
-                    </span>
-                  </div>
-                ))
+                .map(([month, amounts]) => {
+                  const formatted = Object.entries(amounts)
+                    .sort(([a], [b]) => (a === defaultCurrency ? -1 : b === defaultCurrency ? 1 : a.localeCompare(b)))
+                    .map(([cur, amt]) => formatCurrency(amt, cur))
+                    .join(' · ')
+                  return (
+                    <div key={month} className="flex-row justify-between align-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--color-border)' }}>
+                      <span style={{ fontWeight: 500 }}>{month}</span>
+                      <span style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
+                        {formatted}
+                      </span>
+                    </div>
+                  )
+                })
             })()}
           </div>
         </div>

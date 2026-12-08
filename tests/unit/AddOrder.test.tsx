@@ -256,8 +256,8 @@ describe('AddOrder: saving a manual order', () => {
       await fillBasics('Sate Khas')
       await save() // today (2025-06-15) is newer than 2025-06-01
       await waitFor(() => expect(h.navigate).toHaveBeenCalled())
-      expect(fs.__get('restaurants', 'p1_sate khas')!.last_ordered_at.toDate().toISOString()).toBe(
-        '2025-06-15T00:00:00.000Z'
+      expect(fs.__get('restaurants', 'p1_sate khas')!.last_ordered_at.toDate().toLocaleDateString('en-CA')).toBe(
+        '2025-06-15'
       )
     })
 
@@ -415,22 +415,25 @@ describe('AddOrder: receipt photo flow', () => {
     expect(screen.getByRole('button', { name: /Manual Entry/ })).toBeInTheDocument()
   })
 
-  // Not automated: the callable runs inside FileReader.onloadend outside the try/catch, so a failure
-  // becomes an unhandled rejection and leaves the spinner on forever. Needs a code fix to be testable.
-  it.todo('recovers (stops the spinner, falls back to manual entry) when the parse function fails')
+  it('recovers (stops the spinner, falls back to manual review) when the parse function fails', async () => {
+    h.callable.mockRejectedValue(new Error('gemini unavailable'))
+    await choosePhoto()
+    await userEvent.click(screen.getByRole('button', { name: 'Parse with AI' }))
+    await screen.findByText('Review Order')
+    expect(screen.getByPlaceholderText('e.g., Nasi Goreng Pak Haji')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Save Order' })).toBeDisabled() // disabled only because name is blank, not loading
+  })
 
-  describe('known defects (flip to passing once fixed)', () => {
-    it.fails('forwards the real mime type of the photo to the parse function', async () => {
-      await choosePhoto()
-      await userEvent.click(screen.getByRole('button', { name: 'Parse with AI' }))
-      await screen.findByText('Review Order')
-      expect(h.callable).toHaveBeenCalledWith(expect.objectContaining({ mime_type: 'image/png' }))
-    })
+  it('forwards the real mime type of the photo to the parse function', async () => {
+    await choosePhoto()
+    await userEvent.click(screen.getByRole('button', { name: 'Parse with AI' }))
+    await screen.findByText('Review Order')
+    expect(h.callable).toHaveBeenCalledWith(expect.objectContaining({ mime_type: 'image/png' }))
   })
 })
 
-describe('AddOrder: known defects (flip to passing once fixed)', () => {
-  it.fails('preserves existing restaurant tags when logging another order', async () => {
+describe('AddOrder: tag preservation & local dates', () => {
+  it('preserves existing restaurant tags when logging another order', async () => {
     fs.__seed('restaurants', 'p1_sate khas', {
       profile_id: 'p1',
       name: 'Sate Khas',
@@ -446,13 +449,13 @@ describe('AddOrder: known defects (flip to passing once fixed)', () => {
     expect(fs.__get('restaurants', 'p1_sate khas')!.tags).toEqual(['grill', 'favourite'])
   })
 
-  it.fails('defaults the date field to the local calendar day in the evening (UTC off-by-one)', async () => {
+  it('defaults the date field to the local calendar day in the evening (no UTC off-by-one)', async () => {
     vi.setSystemTime(new Date('2025-06-16T01:00:00Z')) // 20:00 on Jun 15 in America/Chicago
     await openManual()
     expect(dateInput().value).toBe('2025-06-15')
   })
 
-  it.fails('stores the chosen day as the same local calendar day', async () => {
+  it('stores the chosen day as the same local calendar day', async () => {
     await openManual()
     await fillBasics()
     await userEvent.clear(dateInput())
